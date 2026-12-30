@@ -1,0 +1,1 @@
+export default function Logo() { return <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth="3.4" aria-hidden="true"><circle cx="24" cy="24" r="21" /><path d="M4 24Q14 8 24 24T44 24" strokeLinecap="round" /></svg>; }
