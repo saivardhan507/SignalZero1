@@ -1,0 +1,22 @@
+from lib import *
+def tank(loc, s=1):
+    g = group(loc, 0, s); k = mat('#15171f', .35, coat=.3); lathe([(0, 0), (.52, 0), (.52, .12), (.545, .15), (.545, .20), (.52, .23), (.52, .40), (.545, .43), (.545, .48), (.52, .51), (.52, .70), (.545, .73), (.545, .78), (.52, .81), (.50, .93), (.36, 1.04), (.20, 1.08), (.20, 1.15), (0, 1.16)], (0, 0, .30), k, parent=g, smooth=False); box((1.2, 1.1, .08), (0, 0, .26), mat('#4a5188', .7), .01, parent=g); [box((.10, .10, .24), (a * .48, b * .42, .12), mat('#4a5188', .7), .01, parent=g) for a in (-1, 1) for b in (-1, 1)]
+def build(on=True):
+    slab, steel = mat('#3a4287', .8), mat('#7d86c4', .4, .6); box((8.7, 4.6, .30), (0, 2.3, -.15), slab, .02); box((8.7, .10, .16), (0, .05, .08), slab, .02); [box((.16, 4.6, .55), (s * 4.27, 2.3, .27), slab, .02) for s in (-1, 1)]; box((8.7, .16, .55), (0, 4.5, .27), slab, .02)
+    [cyl(.022, .95, (-4.15 + i * .83, .12, .55), steel, v=16) for i in range(11)]; [tube([(-4.15, .12, z), (4.15, .12, z)], .02, steel, smooth=False) for z in (1.02, .72, .44)]
+    # the sign on its frame
+    sy, sz = 2.5, 2.62; lit = mat('#ffa51f', emit=2.1 if on else .04); L = text('Signal Zero', 1.92, (0, sy - .10, sz), lit, extrude=.05, bevel=.012); text('Signal Zero', 1.92, (.035, sy + .06, sz - .03), mat('#7a2412', .4), extrude=.08, bevel=.02)
+    [tube([(-3.9, sy + .22, z), (3.9, sy + .22, z)], .035, steel, smooth=False) for z in (1.62, 3.42)]; xs = [-3.9 + i * .975 for i in range(9)]; [tube([(x, sy + .22, 0), (x, sy + .22, 3.42)], .03, steel, smooth=False) for x in xs[::2]]; [tube([(a, sy + .22, 0 if i % 2 else 1.62), (b, sy + .22, 1.62 if i % 2 else 0)], .02, steel, smooth=False) for i, (a, b) in enumerate(zip(xs, xs[1:]))]; [tube([(x, sy + .22, 2.9), (x, 4.1, .05)], .025, steel, smooth=False) for x in xs[::4]]
+    box((2.7, .14, .56), (1.42, sy - .02, 1.24), mat('#121633', .4), .03); shaped('సిగ్నల్ జీరో', 'AnekTelugu800', .40, (1.42, sy - .11, 1.13), mat('#ff4a5e', emit=2.6 if on else .04), extrude=.012)
+    tank((-3.25, 3.3, 0), 1.05); tank((-2.0, 3.55, 0), .92); box((.80, .42, .62), (-.55, 3.7, .34), mat('#aeb6e4', .5), .03); cyl(.23, .02, (-.62, 3.48, .35), mat('#4a5188', .6), (90, 0, 0))
+    # mast, dish, door to the stairs
+    mx = 4.0; tube([(mx, 3.4, 0), (mx, 3.4, 4.75)], .035, steel, smooth=False); [tube([(mx - .28 + k * .05, 3.4, 3.9 + k * .22), (mx + .28 - k * .05, 3.4, 3.9 + k * .22)], .012, steel, smooth=False) for k in range(4)]; sph(.075, (mx, 3.4, 4.82), mat('#ff2f2f', emit=16 if on else 2)); d = turned((3.12, 3.1, 1.05), (62, 0, -24)); lathe(curve([(0, 0), (.22, .03), (.42, .12), (.55, .24)]), (0, 0, 0), mat('#e9ecff', .4, coat=.4), parent=d); tube([(0, 0, 0), (0, 0, .34)], .015, steel, parent=d); sph(.045, (0, 0, .36), mat(NIGHT), parent=d); tube([(3.12, 3.15, 0), (3.12, 3.15, 1.05)], .035, steel, smooth=False)
+    # two people having tea under a string of lights
+    G = grow(1.15, (.9, 1.0, 0), (-1.85, 0, 0)); G.__enter__(); person((.42, 1.10, 0), 52, '#ff9ecb', '#1a2358', 0, arms=(((-.28, -.06, .22), (-.16, -.30, .28)), ((.27, 0, .24), (.24, -.06, 0))), bun=True, kurta=True); glass_of((.72, 1.00, 1.03), s=1.2); person((1.42, 1.15, 0), -48, '#3fd9a0', '#7a2a1b', 1, arms=(((-.27, -.02, .24), (-.24, -.06, 0)), ((.29, -.10, .28), (.17, -.32, .40)))); glass_of((1.20, .84, 1.16), s=1.2); G.__exit__()
+    plant((-3.5, .75, 0), 1.0, '#ff6b57', '#2f9a5f'); plant((-2.85, .95, 0), .78, AMBER, '#2f9a5f', seed=5); plant((3.55, .85, 0), .95, '#1c3ad8', '#2f9a5f', seed=8)
+    for a, b, n in (((-4.1, 1.0, 2.18), (0, 1.0, 2.02), 9), ((0, 1.0, 2.02), (4.1, 1.0, 2.18), 9)):
+        P = [tuple(Vector(a).lerp(Vector(b), i / n) - Vector((0, 0, .30 * math.sin(math.pi * i / n)))) for i in range(n + 1)]; tube(P, .008, mat('#0c0e22'), ends=False); [sph(.038, (p[0], p[1], p[2] - .045), mat('#ffd98a', emit=14 if on else .05)) for p in P[1:-1]]
+    tube([(0, 1.0, 0), (0, 1.0, 2.04)], .018, steel, smooth=False)
+    light('AREA', (-5, -6, 7), 900 if on else 300, '#8ea2ff', 4, (0, 2, 1.4)); light('AREA', (0, -2.2, 2.7), 170 if on else 0, '#ffb84a', 3.4, (0, 2, .8), sizey=.6); light('AREA', (6, 5, 5), 260, '#6f8dff', 3, (0, 2.5, 1.5))
+if __name__ == '__main__':
+    reset(10); world(k=.55); build(os.environ.get('OFF') is None); hgt = 5.0; camera(eye=2.5, w=8.7, h=hgt); render('roof' + ('-off' if os.environ.get('OFF') else ''), int(sys.argv[1]), int(sys.argv[2]), aspect=hgt / 8.7, film=True, exposure=float(os.environ.get('EXPO', 0)))

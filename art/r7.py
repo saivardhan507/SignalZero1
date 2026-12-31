@@ -1,0 +1,25 @@
+from lib import *
+def envelope(loc, rot=(0, 0, 0), col='#fffaf0', seal='#e4402b', s=1, parent=None):
+    g = turned(loc, rot, parent); g.scale = (s, s, s); box((.40, .28, .022), (0, 0, 0), mat(col, .7), .006, parent=g); k = mat('#cbbfa6', .8); [tube([(x * .19, .13, .012), (0, -.01, .013)], .0035, k, smooth=False, ends=False, parent=g) for x in (-1, 1)]; cyl(.038, .012, (0, -.012, .014), mat(seal, .4, coat=.4), parent=g); return g
+def build(on=True):
+    room('#ffc02e', '#8a2f1c', '#e39a14', '#f6b11f', '#c98410'); r = random.Random(3); red, navy, cream = mat('#e23d28', .35, coat=.5), mat('#1a2358', .4, coat=.3), mat('#fff6e4', .4, coat=.4)
+    by, bz = 1.95, .98; box((4.55, .66, .07), (1.75, by, bz), mat('#20233d', .75), .03); [box((4.55, .05, .17), (1.75, by + s * .36, bz - .02), red, .02) for s in (-1, 1)]; cyl(.10, .70, (-.50, by, bz - .05), mat('#c9d2f2', .3, 1), (90, 0, 0)); [box((.09, .09, .92), (x, by + s * .30, .45), navy, .015) for x in (-.25, 1.0, 2.3, 3.6) for s in (-1, 1)]; [box((.09, .66, .07), (x, by, .22), navy, .015) for x in (-.25, 1.0, 2.3, 3.6)]
+    for i in range(15): a = r.uniform(-60, 60); (envelope if r.random() < .45 else lambda l, ro, **k: box((.30, .40, .008), l, mat('#fffaf0', .8), .002, ro))((r.uniform(-.38, .10), by + r.uniform(-.14, .14), bz + .06 + i * .021), (r.uniform(-9, 9), r.uniform(-9, 9), a))
+    sx = .78; [box((.44, .13, .86), (sx, by + s * .46, bz + .33), navy, .04) for s in (-1, 1)]; box((.44, 1.05, .22), (sx, by, bz + .83), navy, .06); box((.30, .02, .05), (sx, by - .53, bz + .83), mat(AMBER, emit=8), .008); box((.02, .74, .62), (sx - .10, by, bz + .38), mat('#ffd36a', emit=2.2, alpha=.35), 0); box((.34, .02, .46), (sx, by - .53, bz + .28), mat('#ffcf6b', emit=3.2), .01); [box((.24 if i % 3 else .15, .01, .022), (sx - (0 if i % 3 else .045), by - .545, bz + .44 - i * .055), mat(NIGHT, .6), .002) for i in range(7)]
+    C = ['#1c3ad8', '#e23d28', '#1f9a62', '#8b5cf0', '#ff7fb0']
+    for x, c in ((1.40, 0), (2.62, 2), (3.12, 3), (3.62, 1)): envelope((x, by - .02, bz + .21), (72, 0, r.uniform(-5, 5)), seal=C[c], s=1.2); box((.34, .16, .05), (x, by, bz + .055), navy, .015)
+    # pigeonholes
+    px, pz, cw, ch = 1.18, 2.12, .54, .52; box((cw * 5 + .08, .03, ch * 3 + .08), (px + cw * 2.5, 4.36, pz + ch * 1.5), mat('#8f4a12', .6), 0); [box((.045, .34, ch * 3 + .10), (px + i * cw, 4.20, pz + ch * 1.5), cream, .012) for i in range(6)]; [box((cw * 5 + .10, .34, .045), (px + cw * 2.5, 4.20, pz + i * ch), cream, .012) for i in range(4)]
+    for i in range(5):
+        for j in range(3):
+            for k in range(r.randint(3, 7)): box((.02, .24, .30 + r.uniform(-.03, .05)), (px + i * cw + .09 + k * .055, 4.20, pz + j * ch + .19), mat(C[i] if k % 3 else '#fffaf0', .6), .004, (0, r.uniform(2, 9), 0))
+        box((.40, .02, .13), (px + (i + .5) * cw, 4.02, pz + 3 * ch + .10), mat(C[i], .5), .01); text(['Bills', 'Orders', 'Claims', 'Leave', 'Mail'][i], .115, (px + (i + .5) * cw, 4.005, pz + 3 * ch + .10), mat('#ffffff', emit=.8), extrude=.002, bevel=0)
+    # the arm
+    ax, ay = 1.86, 3.15; cyl(.30, .16, (ax, ay, .08), navy, bev=.03); cyl(.24, .60, (ax, ay, .42), cream, bev=.04, r2=.19); cyl(.23, .20, (ax, ay, .82), red, bev=.04); J = [(ax, ay, 1.02), (ax - .46, ay - .10, 1.92), (ax + .20, ay - .72, 2.42), (ax + .22, by, 1.92)]
+    tube(J[:2], .125, red, smooth=False); tube(J[1:3], .10, cream, smooth=False); tube([J[2], (ax + .22, by, 2.30)], .085, red, smooth=False); [cyl(rr, .30, p, navy, (90, 0, 24), .03) for p, rr in ((J[0], .17), (J[1], .155), (J[2], .13))]; cyl(.055, .36, (ax + .22, by, 2.10), mat('#c9d2f2', .3, 1)); cyl(.10, .06, (ax + .22, by, 1.90), navy, r2=.05); envelope((ax + .22, by - .02, 1.68), (80, -5, 8), seal=C[4], s=1.45)
+    G = grow(1.24, (2.95, .75, 0)); G.__enter__(); chair((2.95, .86, 0), -62, '#1c3ad8'); person((2.93, .85, 0), -62, '#ffffff', '#7b2a1b', 1, sit=True, arms=(((-.30, .02, .22), (-.20, -.26, .28)), ((.31, .02, .22), (.24, -.22, .16))), lean=-12, head=(6, 14), legpts=[[(-.088, 0, .46), (-.12, -.42, .50), (-.06, -.84, .42)], [(.088, 0, .46), (.10, -.42, .54), (.04, -.86, .50)]]); box((.44, .40, .38), (2.13, .42, .20), mat('#1c3ad8', .8), .08, (0, 0, -62), seg=5); glass_of((2.63, .73, .86), s=1.25); G.__exit__()
+    cyl(.02, .60, (3.80, .72, .30), navy); cyl(.24, .03, (3.80, .72, .61), cream, bev=.01); cyl(.16, .03, (3.80, .72, .02), navy, bev=.01); box((.24, .17, .03), (3.78, .72, .64), mat('#e23d28', .6), .008, (0, 0, 16)); box((.22, .15, .03), (3.79, .72, .67), mat('#fff6e4', .6), .008, (0, 0, -8))
+    for bx, byy, z, a, w in ((-3.12, 3.55, .24, 5, .60), (-2.45, 3.66, .20, -8, .50), (-3.0, 3.58, .63, -4, .46)): box((w, .46, w * .74), (bx, byy, z), mat('#c98d4b', .85), .012, (0, 0, a)); box((w + .004, .07, w * .74 + .004), (bx, byy, z), mat('#e9c78f', .6), 0, (0, 0, a))
+    stage(1900, 330, 380, 200, warm='#ffffff', cool='#cfe0ff', aim=(1.0, 2.6, 1.4), spotaim=(2.4, 1.6, .8), on=on); sign(7, x=.20, z=3.40, y=1.7)
+if __name__ == '__main__':
+    reset(7); world(k=.25); build(); camera(); render('r7', int(sys.argv[1]), int(sys.argv[2]), depth=len(sys.argv) > 3, exposure=float(os.environ.get('EXPO', 0)))

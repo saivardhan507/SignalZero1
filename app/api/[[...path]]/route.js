@@ -1,185 +1,59 @@
 import { NextResponse } from 'next/server';
-import { v4 as uuidv4 } from 'uuid';
-import { supabase } from '@/lib/supabase';
 import nodemailer from 'nodemailer';
+import { z } from 'zod';
+import { contact, services } from '@/content/site';
+import { database, tooMany } from '@/lib/server';
 
-// ─── Health Check ──────────────────────────────────────────────────
-async function handleHealth() {
-  // Verify Supabase connection
-  const { error } = await supabase.from('leads').select('id').limit(1);
-  return NextResponse.json({
-    status: error ? 'degraded' : 'ok',
-    service: 'Signal Zero API',
-    database: error ? 'supabase:error' : 'supabase:connected',
-    timestamp: new Date().toISOString(),
-  });
+// POST /api/leads    takes an enquiry: saves it, emails the owner, then thanks the sender.
+//                    It is only refused if saving AND emailing the owner both fail, so an enquiry is never lost quietly.
+// GET  /api/health   says whether the database answers, and nothing else.
+// There is deliberately no address that lists enquiries. Read them in the Supabase dashboard.
+
+const line = max => z.string().trim().max(max).optional().default('');
+const must = (max, message) => z.string({ error: message }).trim().min(1, message).max(max);
+const Enquiry = z.object({
+  fullName: must(120, 'Please tell us your name.'),
+  email: must(200, 'Please give us an email address, so we can reply.').email('That email address doesn’t look right.'),
+  company: line(160), website: line(300), budgetTier: line(40), timeline: line(40), dataState: line(60),
+  elevatorPitch: must(4000, 'Please tell us what you need.'),
+  services: z.array(z.string().max(40)).max(10).optional().default([]),
+  aiReadiness: z.coerce.number().int().min(1).max(10).catch(5),
+  nickname: line(200),                                                   // hidden on the page: only robots fill it in
+});
+
+const mailer = () => nodemailer.createTransport(process.env.MAIL_URL || { service: 'gmail', auth: { user: process.env.GMAIL_USER, pass: process.env.GMAIL_APP_PASSWORD } });
+const safe = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+
+async function createLead(request) {
+  if (tooMany(request, 'enquiry', 5)) return NextResponse.json({ success: false, error: `That’s a lot of messages at once. Please email ${contact.email} instead.` }, { status: 429 });
+  const checked = Enquiry.safeParse(await request.json().catch(() => ({})));
+  if (!checked.success) { const first = checked.error.issues[0]; return NextResponse.json({ success: false, field: first.path[0] || null, error: first.path[0] ? first.message : 'Please fill in the form.' }, { status: 400 }); }
+  const e = checked.data; if (e.nickname) return NextResponse.json({ success: true });
+
+  const id = crypto.randomUUID(), wanted = e.services.map(s => services.find(x => x.form === s)?.short || s).join(', ');
+  const row = { id, full_name: e.fullName, company: e.company, website: e.website, email: e.email, services: e.services, elevator_pitch: e.elevatorPitch, budget_tier: e.budgetTier, timeline: e.timeline, data_state: e.dataState, ai_readiness: e.aiReadiness, email_sent: false };
+  const saved = await database().from('leads').insert([row]).abortSignal(AbortSignal.timeout(6000)).then(r => !r.error || (console.error('[leads] not saved:', r.error.message), false), err => (console.error('[leads] not saved:', err.message), false));
+
+  const facts = [['Name', e.fullName], ['Email', e.email], ['Company', e.company], ['Website', e.website], ['Wants', wanted], ['Budget', e.budgetTier], ['Timeline', e.timeline], ['Data', e.dataState], ['Ready for AI', `${e.aiReadiness}/10`]].filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`).join('\n');
+  const from = `"Signal Zero" <${contact.email}>`, post = mailer();
+  const told = await post.sendMail({ from, to: process.env.LEADS_TO || contact.email, replyTo: e.email, subject: `New enquiry from ${e.fullName}${e.company ? `, ${e.company}` : ''}`, text: `${saved ? '' : 'NOT SAVED IN THE DATABASE. Keep this email, it is the only copy.\n\n'}${facts}\n\n${e.elevatorPitch}` })
+    .then(() => true, err => (console.error('[leads] owner not told:', err.message), false));
+  if (!saved && !told) return NextResponse.json({ success: false, error: `That didn’t send. Your answers are still here. Try again, or email them to ${contact.email}.` }, { status: 502 });
+
+  const name = /^[\p{L}\p{M} .'’-]{1,40}$/u.test(e.fullName) ? e.fullName : 'there';           // never repeat links or odd text back to a stranger's inbox
+  const thanks = `Hi ${name},\n\nThank you for writing to Signal Zero. We have your enquiry and will reply within 24 hours.\n\nIf you’d like to add anything, just answer this email.\n\nSignal Zero\n${contact.address}`;
+  const thanked = await post.sendMail({ from, to: e.email, replyTo: contact.email, subject: 'We have your enquiry', text: thanks, html: `<div style="background:#ffb81f;padding:40px 24px;font:17px/1.55 Helvetica,Arial,sans-serif;color:#12163a"><div style="max-width:520px;margin:auto">${thanks.split('\n\n').map(p => `<p style="margin:0 0 18px">${safe(p).replace(/\n/g, '<br>')}</p>`).join('')}</div></div>` })
+    .then(() => true, err => (console.error('[leads] sender not thanked:', err.message), false));
+  if (saved && thanked) await database().from('leads').update({ email_sent: true }).eq('id', id).then(() => {}, () => {});
+  return NextResponse.json({ success: true });
 }
 
-// ─── Email Template ────────────────────────────────────────────────
-function generateEmailTemplate(data) {
-  const serviceLabels = {
-    fullstack: 'Full-Stack Web Platform',
-    ai: 'Custom AI Agent / RAG Pipeline',
-    '3d': '3D Modeling & WebGL',
-    fintech: 'FinTech & Algorithmic Dashboards',
-    data: 'Data Engineering & ETL',
-    automation: 'Cognitive Workflow Automation',
-  };
-  const services = (data.services || []).map(s => serviceLabels[s] || s).join(', ');
-  
-  return `
-    <!DOCTYPE html>
-    <html>
-    <head>
-      <meta charset="utf-8">
-      <style>
-        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap');
-        body { font-family: 'Inter', sans-serif; background-color: #050505; margin: 0; padding: 0; color: #e2e8f0; }
-        .wrapper { max-width: 600px; margin: 40px auto; background: #0a0a0f; border: 1px solid rgba(0, 240, 255, 0.15); border-radius: 20px; overflow: hidden; box-shadow: 0 20px 50px rgba(0,0,0,0.5); }
-        .header { padding: 50px 40px; text-align: center; background: linear-gradient(180deg, rgba(0, 240, 255, 0.05) 0%, rgba(0, 0, 0, 0) 100%); }
-        .logo-text { font-size: 32px; font-weight: 800; letter-spacing: 6px; color: #00f0ff; margin-bottom: 8px; text-transform: uppercase; }
-        .tagline { font-size: 11px; letter-spacing: 3px; color: #64748b; text-transform: uppercase; font-weight: 600; }
-        .content { padding: 0 40px 40px; }
-        .greeting { font-size: 24px; font-weight: 700; color: #f8fafc; margin-bottom: 20px; }
-        .message { font-size: 16px; line-height: 1.7; color: #94a3b8; margin-bottom: 30px; }
-        .card { background: rgba(0, 240, 255, 0.03); border: 1px solid rgba(0, 240, 255, 0.1); border-radius: 12px; padding: 30px; margin-bottom: 30px; }
-        .card-title { font-size: 13px; font-weight: 700; color: #00f0ff; text-transform: uppercase; letter-spacing: 2px; margin-bottom: 20px; border-bottom: 1px solid rgba(0, 240, 255, 0.1); padding-bottom: 10px; }
-        .info-row { display: flex; margin-bottom: 12px; font-size: 14px; }
-        .info-label { color: #64748b; width: 100px; flex-shrink: 0; font-weight: 600; }
-        .info-value { color: #cbd5e1; }
-        .footer { padding: 40px; border-top: 1px solid rgba(255, 255, 255, 0.05); text-align: center; }
-        .footer-text { font-size: 12px; color: #475569; line-height: 1.5; }
-        .highlight { color: #00f0ff; font-weight: 600; }
-      </style>
-    </head>
-    <body>
-      <div class="wrapper">
-        <div class="header">
-          <div class="logo-text">SIGNAL ZERO</div>
-          <div class="tagline">Integrated AI & Systems Engineering</div>
-        </div>
-        <div class="content">
-          <div class="greeting">Hello ${data.full_name},</div>
-          <div class="message">
-            Thank you for reaching out to <span class="highlight">Signal Zero</span>. We have successfully received your project inquiry. Our specialized engineering team is currently analyzing your technical requirements.
-            <br><br>
-            You can expect a detailed response with tailored strategic insights within the next <span class="highlight">24 hours</span>.
-          </div>
-          
-          <div class="card">
-            <div class="card-title">Inquiry Details</div>
-            <div class="info-row"><div class="info-label">Company:</div><div class="info-value">${data.company || 'Personal Project'}</div></div>
-            <div class="info-row"><div class="info-label">Services:</div><div class="info-value">${services || 'Technical Consultation'}</div></div>
-            <div class="info-row"><div class="info-label">Budget:</div><div class="info-value">${data.budget_tier || 'TBD'}</div></div>
-            <div class="info-row"><div class="info-label">Timeline:</div><div class="info-value">${data.timeline || 'Flexible'}</div></div>
-          </div>
-        </div>
-        <div class="footer">
-          <div class="footer-text">
-            &copy; ${new Date().getFullYear()} Signal Zero. All rights reserved<br>
-            Premium AI, FinTech, and Data Solutions
-          </div>
-        </div>
-      </div>
-    </body>
-    </html>
-  `;
+const where = async params => ((await params)?.path || []).join('/');
+export async function GET(_, { params }) {
+  if ((await where(params)) !== 'health') return NextResponse.json({ error: 'Not found' }, { status: 404 });
+  const ok = await database().from('leads').select('id').limit(1).abortSignal(AbortSignal.timeout(6000)).then(r => !r.error, () => false);
+  return NextResponse.json({ ok }, { status: ok ? 200 : 503 });
 }
-
-// ─── POST /api/leads ───────────────────────────────────────────────
-async function handleCreateLead(request) {
-  try {
-    const body = await request.json();
-
-    const lead = {
-      id: uuidv4(),
-      full_name: body.fullName || '',
-      company: body.company || '',
-      website: body.website || '',
-      email: body.email || '',
-      services: body.services || [],
-      elevator_pitch: body.elevatorPitch || '',
-      budget_tier: body.budgetTier || '',
-      timeline: body.timeline || '',
-      data_state: body.dataState || '',
-      ai_readiness: body.aiReadiness || 5,
-      email_sent: false,
-    };
-
-    // Insert into Supabase
-    const { data, error } = await supabase.from('leads').insert([lead]).select();
-
-    if (error) {
-      console.error('[Supabase] Insert lead error:', error);
-      return NextResponse.json({ success: false, error: error.message }, { status: 500 });
-    }
-
-    // Send confirmation email via Nodemailer (Gmail SMTP)
-    if (body.email && process.env.GMAIL_USER) {
-      try {
-        const transporter = nodemailer.createTransport({
-          service: 'gmail',
-          auth: {
-            user: process.env.GMAIL_USER,
-            pass: process.env.GMAIL_APP_PASSWORD,
-          },
-        });
-
-        const mailOptions = {
-          from: `"Signal Zero" <contact@wearesignalzero.tech>`,
-          to: body.email,
-          replyTo: 'contact@wearesignalzero.tech',
-          subject: 'Signal Zero - Inquiry Received',
-          html: generateEmailTemplate(lead),
-        };
-
-        await transporter.sendMail(mailOptions);
-        
-        // Update email_sent flag in Supabase
-        await supabase.from('leads').update({ email_sent: true }).eq('id', lead.id);
-        lead.email_sent = true;
-      } catch (emailError) {
-        console.error('[Nodemailer] Email error:', emailError);
-      }
-    }
-
-    return NextResponse.json({ success: true, lead: data?.[0] || lead });
-  } catch (error) {
-    console.error('[/api/leads] Error:', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
-  }
-}
-
-// ─── GET /api/leads ────────────────────────────────────────────────
-async function handleGetLeads() {
-  try {
-    const { data, error } = await supabase
-      .from('leads')
-      .select('*')
-      .order('created_at', { ascending: false })
-      .limit(100);
-
-    if (error) {
-      return NextResponse.json({ success: false, error: error.message }, { status: 500 });
-    }
-    return NextResponse.json({ success: true, leads: data });
-  } catch (error) {
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
-  }
-}
-
-// ─── Route Handler ─────────────────────────────────────────────────
-export async function GET(request, { params }) {
-  const resolvedParams = await params;
-  const path = resolvedParams?.path?.join('/') || '';
-  if (path === 'health') return handleHealth();
-  if (path === 'leads') return handleGetLeads();
-  return NextResponse.json({ error: 'Not found' }, { status: 404 });
-}
-
 export async function POST(request, { params }) {
-  const resolvedParams = await params;
-  const path = resolvedParams?.path?.join('/') || '';
-  if (path === 'leads') return handleCreateLead(request);
-  return NextResponse.json({ error: 'Not found' }, { status: 404 });
+  return (await where(params)) === 'leads' ? createLead(request) : NextResponse.json({ error: 'Not found' }, { status: 404 });
 }
