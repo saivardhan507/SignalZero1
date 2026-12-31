@@ -6,10 +6,9 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "pictures": "node scripts/field-stills.mjs http://localhost:3000"
+    "pictures": "node scripts/pictures.mjs"
   },
   "dependencies": {
-    "@fontsource-variable/hubot-sans": "6.0.3",
     "@google/genai": "1.49.0",
     "@google/model-viewer": "4.2.0",
     "@supabase/supabase-js": "2.103.0",
@@ -21,7 +20,6 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
-    "playwright": "1.66.1",
     "sharp": "0.35.6"
   }
 }

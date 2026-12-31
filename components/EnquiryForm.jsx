@@ -49,7 +49,7 @@ export default function EnquiryForm() {
   const letter = `mailto:${contact.email}?subject=${encodeURIComponent('Project enquiry')}&body=${encodeURIComponent(`${f.elevatorPitch}\n\nName: ${f.fullName}\nCompany: ${f.company}\nBudget: ${f.budgetTier}\nTimeline: ${f.timeline}`)}`;
   return (
     <form ref={box} onSubmit={next} noValidate>
-      <p className="step full" tabIndex={-1}><b className="wide">{TITLES[step - 1]}</b> Step {step} of 4</p>
+      <p className="step full" tabIndex={-1}><b>{TITLES[step - 1]}</b> Step {step} of 4</p>
       {step === 1 && [text('fullName', 'Your name', { autoComplete: 'name', required: true }), text('email', 'Email', { type: 'email', autoComplete: 'email', required: true }), text('company', <>Company <i>(optional)</i></>, { autoComplete: 'organization' }), text('website', <>Website <i>(optional)</i></>, { inputMode: 'url', autoComplete: 'url' })]}
       {step === 2 && pick('services', <>Pick as many as you like <i>(optional)</i></>, services.map(s => [s.form, s.short]), true)}
       {step === 3 && <><div className="full"><label>What should we build, and who is it for?<textarea name="elevatorPitch" rows={4} maxLength={4000} value={f.elevatorPitch} onChange={e => set('elevatorPitch', e.target.value)} required {...wrong('elevatorPitch')} /></label>{error('elevatorPitch')}</div>{pick('budgetTier', 'Budget', BUDGETS)}{pick('timeline', 'When do you need it?', TIMES)}</>}

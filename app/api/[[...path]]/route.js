@@ -42,7 +42,7 @@ async function createLead(request) {
 
   const name = /^[\p{L}\p{M} .'’-]{1,40}$/u.test(e.fullName) ? e.fullName : 'there';           // never repeat links or odd text back to a stranger's inbox
   const thanks = `Hi ${name},\n\nThank you for writing to Signal Zero. We have your enquiry and will reply within 24 hours.\n\nIf you’d like to add anything, just answer this email.\n\nSignal Zero\n${contact.address}`;
-  const thanked = await post.sendMail({ from, to: e.email, replyTo: contact.email, subject: 'We have your enquiry', text: thanks, html: `<div style="background:#f1f4f3;padding:40px 24px;font:17px/1.55 Helvetica,Arial,sans-serif;color:#1f2f9e"><div style="max-width:520px;margin:auto">${thanks.split('\n\n').map(p => `<p style="margin:0 0 18px">${safe(p).replace(/\n/g, '<br>')}</p>`).join('')}</div></div>` })
+  const thanked = await post.sendMail({ from, to: e.email, replyTo: contact.email, subject: 'We have your enquiry', text: thanks, html: `<div style="background:#ffb81f;padding:40px 24px;font:17px/1.55 Helvetica,Arial,sans-serif;color:#12163a"><div style="max-width:520px;margin:auto">${thanks.split('\n\n').map(p => `<p style="margin:0 0 18px">${safe(p).replace(/\n/g, '<br>')}</p>`).join('')}</div></div>` })
     .then(() => true, err => (console.error('[leads] sender not thanked:', err.message), false));
   if (saved && thanked) await database().from('leads').update({ email_sent: true }).eq('id', id).then(() => {}, () => {});
   return NextResponse.json({ success: true });

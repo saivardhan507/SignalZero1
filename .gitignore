@@ -171,3 +171,9 @@ credentials.json
 *.pem
 *.key
 .credentials
+
+# 3D sources: big working files stay on the computer
+/art/venv/
+/art/out/
+/art/photos/
+/art/photos-in/
