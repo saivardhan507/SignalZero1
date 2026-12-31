@@ -38,6 +38,9 @@ section, footer, header { color: var(--ink); } :focus-visible { outline: 3px sol
 .roof { position: relative; z-index: 1; width: 100%; aspect-ratio: 8.7 / 5; margin-top: -17.6vw; background: url(/photos/roof-off.webp) 0 0 / 100% 100%; transform: translate3d(calc(var(--x) * 5px), 0, 0); } .roof img, .roof::before { content: ""; position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; } .roof::before { background: url(/photos/roof-glow.webp) 0 0 / 100% 100%; }
 @media (prefers-reduced-motion: no-preference) { .roof img, .roof::before { animation: ignite 1.15s .35s steps(1, end) both; } } @keyframes ignite { 0% { opacity: 0; } 22% { opacity: .75; } 31% { opacity: 0; } 58%, 100% { opacity: 1; } }      /* the sign switches on, once */
 
+
+.signals { position: absolute; width: 0; height: 0; pointer-events: none; }      /* lib/signals.js lays it over the whole first screen, in front of the roof and behind the words */
+
 /* a floor: a picture as wide as the building, with words on its empty wall, and a slab of concrete underneath */
 .view { position: relative; overflow: hidden; aspect-ratio: 2 / 1; background: var(--wall, var(--deep)); } .view img, .view canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .lights .view { filter: brightness(.22) saturate(.7); transition: filter .5s cubic-bezier(.2, .9, .3, 1); } .lights .view.lit { filter: none; } @media print { .lights .view { filter: none; } }

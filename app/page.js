@@ -1,4 +1,5 @@
 import Lift from '@/components/Lift';
+import Signals from '@/components/Signals';
 import View from '@/components/View';
 import Logo from '@/components/Logo';
 import ModelStage from '@/components/ModelStage';
@@ -23,7 +24,7 @@ export default function Home() {
         <section className="hero" id="top" data-floor="R">
           <picture className="sky"><source media="(max-width: 699px)" srcSet="/photos/city-tall.webp" /><img src="/photos/city.webp" alt="Hyderabad at night: a metro train passes over a busy crossing" width="1860" height="1240" fetchPriority="high" /></picture>
           <div className="words"><h1>{hero.title}</h1><div><p>{hero.text}</p><p className="buttons"><a className="button" href="#discovery">Start a project</a><a className="button quiet" href="#case-studies">See the work</a></p></div></div>
-          <div className="roof"><img src="/photos/roof-1600.webp" srcSet="/photos/roof-1600.webp 1600w, /photos/roof-2400.webp 2400w" sizes="(max-width: 699px) 155vw, 100vw" alt="The roof of the studio. Two people drink tea under a big lit sign: Signal Zero, in English and in Telugu." width="2400" height="1379" /></div>
+          <div className="roof"><img src="/photos/roof-1600.webp" srcSet="/photos/roof-1600.webp 1600w, /photos/roof-2400.webp 2400w" sizes="(max-width: 699px) 155vw, 100vw" alt="The roof of the studio. Two people drink tea under a big lit sign: Signal Zero, in English and in Telugu." width="2400" height="1379" /><Signals /></div>
         </section>
 
         <section id="services" aria-label="Services">
